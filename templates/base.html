@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}LaunchLedger{% endblock %} | LaunchLedger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+{% set nav = [
+  ('dashboard', 'Overview', 'MySQL'),
+  ('employees.index', 'Employees', 'MySQL'),
+  ('expenses.index', 'Expense requests', 'MySQL'),
+  ('payments.index', 'Payments', 'MySQL'),
+  ('departments.index', 'Departments', 'MySQL'),
+  ('comments.index', 'Request comments', 'MongoDB'),
+] %}
+<div class="app">
+  <aside class="index">
+    <a class="brand" href="{{ url_for('dashboard') }}">LaunchLedger</a>
+    <div class="brand-sub">Spending, budgets and approvals</div>
+    <nav aria-label="Sections">
+      {% for endpoint, label, store in nav %}
+        {% if store == 'MongoDB' %}<div class="group-gap"></div>{% endif %}
+        <a href="{{ url_for(endpoint) }}"
+           class="{{ 'active' if request.endpoint == endpoint or (request.blueprint and endpoint.startswith(request.blueprint ~ '.')) }}"
+           {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>
+          <span>{{ label }}</span><span class="store">{{ store }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+  </aside>
+
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<div class="flash-stack" aria-live="polite">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+      {% if message is mapping %}
+        <strong>{{ message.title }}</strong>
+        <ul>{% for item in message['items'] %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% else %}
+        {{ message }}
+      {% endif %}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="modal fade" id="confirmDelete" tabindex="-1" aria-labelledby="confirmDeleteTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="confirmDeleteTitle">Delete <span data-name></span>?</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body"><p class="mb-0" data-consequence></p></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep it</button>
+        <button type="submit" class="btn btn-danger" data-confirm-label>Delete</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# not part of the submission
+phase2/
+Part-1-NoSQL-MongoDB.pdf
+.claude/
+*.zip

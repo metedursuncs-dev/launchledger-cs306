@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stamp %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Overview</h1>
+    <p>Where the money stands on {{ today.strftime('%d %B %Y') }}.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('expenses.index', status='Pending') }}">Review pending requests</a>
+</div>
+
+<div class="figures">
+  <div class="figure"><span class="value">{{ stats.pending }}</span><span class="label">requests waiting for a decision</span></div>
+  <div class="figure"><span class="value">{{ stats.pending_total|money }}</span><span class="label">requested and not yet decided</span></div>
+  <div class="figure"><span class="value">{{ stats.paid_total|money }}</span><span class="label">paid out in total</span></div>
+  <div class="figure"><span class="value">{{ stats.missing_receipts }}</span><span class="label">payments without a receipt</span></div>
+  <div class="figure"><span class="value">{{ comment_count if comment_count is not none else '–' }}</span>
+    <span class="label">{{ 'comments on requests' if comment_count is not none else 'MongoDB is not reachable' }}</span></div>
+</div>
+
+<h2 class="section">Waiting for a decision</h2>
+{% if pending %}
+<div class="ledger-wrap">
+<table class="ledger">
+  <thead><tr><th>#</th><th>Requested</th><th>By</th><th>What</th><th class="num">Amount</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for r in pending %}
+    <tr>
+      <td class="id">{{ r.er_id }}</td>
+      <td>{{ r.er_date|day }}</td>
+      <td>{{ r.emp_name }}<span class="sub">{{ r.dep_name }}</span></td>
+      <td>{{ r.description }}<span class="sub">{{ r.er_category }}</span></td>
+      <td class="num">{{ r.er_amount|money }}</td>
+      <td>{{ stamp('Pending') }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty"><strong>Nothing to review</strong>Every expense request has a decision.</div>
+{% endif %}
+
+<h2 class="section">Budget use by department</h2>
+<div class="ledger-wrap">
+<table class="ledger">
+  <thead><tr><th>Department</th><th class="num">Budget</th><th class="num">Paid from it</th><th>Used</th></tr></thead>
+  <tbody>
+  {% for b in budgets %}
+    {% set pct = (b.spent / b.b_amount * 100) if b.b_amount else 0 %}
+    <tr>
+      <td>{{ b.dep_name }}</td>
+      <td class="num">{{ b.b_amount|money }}</td>
+      <td class="num">{{ b.spent|money }}</td>
+      <td><div class="d-flex align-items-center gap-2">
+        <div class="meter flex-grow-1"><span class="{{ 'over' if pct > 100 }}" style="width: {{ [pct, 100]|min }}%"></span></div>
+        <span class="muted">{{ '%.0f'|format(pct) }}%</span></div></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% macro stamp(status) -%}
+  {%- set s = (status or 'Pending') -%}
+  <span class="stamp stamp-{{ s|lower }}">{{ s }}</span>
+{%- endmacro %}
+
+{% macro next_input() -%}
+  <input type="hidden" name="next" value="{{ request.full_path }}">
+{%- endmacro %}
+
+{% macro delete_button(action, name, consequence=None, label='Delete') -%}
+  <button type="button" class="btn btn-outline-danger btn-icon"
+          data-bs-toggle="modal" data-bs-target="#confirmDelete"
+          data-action="{{ action }}" data-name="{{ name }}"
+          {% if consequence %}data-consequence="{{ consequence }}"{% endif %}
+          data-confirm-label="{{ label }}">{{ label }}</button>
+{%- endmacro %}
+
+{% macro initials(name) -%}
+  {%- set parts = (name or '?').split() -%}
+  {{ parts[0][0] }}{% if parts|length > 1 %}{{ parts[-1][0] }}{% endif %}
+{%- endmacro %}

@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% from "_macros.html" import next_input, delete_button, stamp, initials %}
+{% block title %}Request comments{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Request comments</h1>
+    <p>Questions, notes and flags people leave on expense requests. Stored in MongoDB, linked to each request by its number.</p>
+  </div>
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#commentModal"
+          data-mode="add" data-action="{{ url_for('comments.create') }}"
+          data-title="Write a comment" data-submit="Post comment"
+          data-values='{{ {"er_id": filters.er_id or "", "kind": "note"}|tojson|forceescape }}'
+          {{ 'disabled' if mongo_error }}>Write a comment</button>
+</div>
+
+{% if mongo_error %}
+<div class="alert alert-danger">{{ mongo_error }}</div>
+{% endif %}
+
+<form class="filters" method="get" role="search">
+  <div class="grow">
+    <label for="q">Text in comment</label>
+    <input class="form-control" id="q" name="q" value="{{ filters.q }}" placeholder="e.g. invoice">
+  </div>
+  <div>
+    <label for="f-er">Request</label>
+    <select class="form-select" id="f-er" name="er_id">
+      <option value="">All requests</option>
+      {% for r in requests %}<option value="{{ r.er_id }}" {{ 'selected' if filters.er_id == r.er_id }}>#{{ r.er_id }} {{ r.description|truncate(28, true, '…') }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="f-author">Written by</label>
+    <select class="form-select" id="f-author" name="author_id">
+      <option value="">Anyone</option>
+      {% for e in employees %}<option value="{{ e.emp_id }}" {{ 'selected' if filters.author_id == e.emp_id }}>{{ e.emp_name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="f-kind">Type</label>
+    <select class="form-select" id="f-kind" name="kind">
+      <option value="">Any type</option>
+      {% for k, label in kinds.items() %}<option value="{{ k }}" {{ 'selected' if filters.kind == k }}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="f-tag">Tag</label>
+    <select class="form-select" id="f-tag" name="tag">
+      <option value="">Any tag</option>
+      {% for t in tags %}<option {{ 'selected' if filters.tag == t }}>{{ t }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="f-sort">Order</label>
+    <select class="form-select" id="f-sort" name="sort">
+      <option value="newest" {{ 'selected' if filters.sort == 'newest' }}>Newest first</option>
+      <option value="oldest" {{ 'selected' if filters.sort == 'oldest' }}>Oldest first</option>
+    </select>
+  </div>
+  <button class="btn btn-primary" type="submit">Search</button>
+  <a class="btn btn-outline-secondary" href="{{ url_for('comments.index') }}">Clear</a>
+</form>
+
+<div class="result-count">{{ shown }} of {{ total }} comment{{ '' if total == 1 else 's' }}, on {{ threads|length }} request{{ '' if threads|length == 1 else 's' }}</div>
+
+{% for er_id, items in threads.items() %}
+  {% set r = request_map.get(er_id) %}
+  <section class="thread" aria-labelledby="thread-{{ er_id }}">
+    <div class="thread-head">
+      <h3 id="thread-{{ er_id }}">Request #{{ er_id }}{% if r %}: {{ r.description }}{% endif %}</h3>
+      {% if r %}
+        <div class="d-flex align-items-center gap-3">
+          <span class="muted">{{ r.emp_name }} asked for {{ r.er_amount|money }}</span>{{ stamp(r.er_status) }}
+          <a class="btn btn-outline-secondary btn-icon" href="{{ url_for('expenses.index', q=r.description) }}">Open request</a>
+        </div>
+      {% else %}
+        <span class="muted">This request no longer exists in MySQL.</span>
+      {% endif %}
+    </div>
+    {% for c in items %}
+      <article class="comment">
+        <div class="avatar" aria-hidden="true">{{ initials(c.author.name) }}</div>
+        <div>
+          <div class="meta">
+            <strong class="text-body">{{ c.author.name }}</strong>
+            <span class="kind kind-{{ c.kind }}">{{ kinds.get(c.kind, c.kind) }}</span>
+            {{ c.created_at.strftime('%d %b %Y, %H:%M') }}{% if c.updated_at %}, edited{% endif %}
+          </div>
+          <p class="body">{{ c.body }}</p>
+          {% for t in c.tags %}<a class="chip text-decoration-none" href="{{ url_for('comments.index', tag=t) }}">{{ t }}</a>{% endfor %}
+        </div>
+        <div class="text-nowrap">
+          <button class="btn btn-outline-secondary btn-icon" data-bs-toggle="modal" data-bs-target="#commentModal"
+                  data-mode="edit" data-action="{{ url_for('comments.update', comment_id=c._id|string) }}"
+                  data-title="Edit comment by {{ c.author.name }}" data-submit="Save changes"
+                  data-values='{{ {"er_id": c.er_id, "author_id": c.author.emp_id, "kind": c.kind,
+                                   "body": c.body, "tags": c.tags|join(", ")}|tojson|forceescape }}'>Edit</button>
+          {{ delete_button(url_for('comments.delete', comment_id=c._id|string), 'this comment by ' ~ c.author.name,
+               'It is removed from MongoDB. This can\'t be undone.') }}
+        </div>
+      </article>
+    {% endfor %}
+  </section>
+{% else %}
+  {% if not mongo_error %}
+  <div class="empty"><strong>No comments match these filters</strong>Clear the filters or write the first comment on a request.</div>
+  {% endif %}
+{% endfor %}
+
+<div class="modal fade" id="commentModal" tabindex="-1" aria-labelledby="commentModalTitle" aria-hidden="true" data-record-form>
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content needs-validation" method="post" novalidate>
+      {{ next_input() }}
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="commentModalTitle">Write a comment</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3 mb-3" data-add-only>
+          <div class="col-sm-7">
+            <label class="form-label req" for="er_id">On request</label>
+            <select class="form-select" id="er_id" name="er_id" required>
+              <option value="">Choose a request</option>
+              {% for r in requests %}<option value="{{ r.er_id }}">#{{ r.er_id }} {{ r.description|truncate(34, true, '…') }}</option>{% endfor %}
+            </select>
+            <div class="invalid-feedback">Choose the request this comment is about.</div>
+          </div>
+          <div class="col-sm-5">
+            <label class="form-label req" for="author_id">Written by</label>
+            <select class="form-select" id="author_id" name="author_id" required>
+              <option value="">Choose</option>
+              {% for e in employees %}<option value="{{ e.emp_id }}">{{ e.emp_name }}</option>{% endfor %}
+            </select>
+            <div class="invalid-feedback">Choose who is writing.</div>
+          </div>
+        </div>
+        <fieldset class="mb-3">
+          <legend class="form-label req">Type</legend>
+          {% for k, label in kinds.items() %}
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="kind" id="kind-{{ k }}" value="{{ k }}" required>
+            <label class="form-check-label" for="kind-{{ k }}">{{ label }}</label>
+          </div>
+          {% endfor %}
+        </fieldset>
+        <div class="mb-3">
+          <label class="form-label req" for="body">Comment</label>
+          <textarea class="form-control" id="body" name="body" rows="4" maxlength="{{ max_body }}" required></textarea>
+          <div class="invalid-feedback">Write something (up to {{ max_body }} characters).</div>
+        </div>
+        <label class="form-label" for="tags">Tags</label>
+        <input class="form-control" id="tags" name="tags" placeholder="e.g. invoice, urgent" maxlength="160">
+        <div class="form-text">Up to 5, separated by commas.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
